@@ -80,7 +80,7 @@ func PrepareGeo(geo geom.Geometry, tile *geom.Extent, pixelExtent float64) geom.
 
 func preparept(g geom.Point, tile *geom.Extent, pixelExtent float64) geom.Point {
 	px := int64((g.X() - tile.MinX()) / tile.XSpan() * pixelExtent)
-    py := int64((tile.MaxY() - g.Y()) / tile.YSpan() * pixelExtent)
+	py := int64((tile.MaxY() - g.Y()) / tile.YSpan() * pixelExtent)
 
 	return geom.Point{float64(px), float64(py)}
 }
@@ -128,6 +128,10 @@ func preparePolygon(g geom.Polygon, tile *geom.Extent, pixelExtent float64) (p g
 			continue
 		}
 		ln := preparelinestr(line, tile, pixelExtent)
+		if len(ln) == 0 {
+			// the ring collapsed to a single pixel
+			continue
+		}
 		if cmp.HiCMP.GeomPointEqual(ln[0], ln[len(ln)-1]) {
 			// first and last is the same, need to remove the last point.
 			ln = ln[:len(ln)-1]

@@ -2,13 +2,14 @@ package hitmap
 
 import (
 	"log"
-	"math/big"
+	"math"
 	"sort"
 
 	"github.com/go-spatial/geom/encoding/wkt"
 
 	"github.com/go-spatial/geom"
 	"github.com/go-spatial/geom/planar"
+	"github.com/go-spatial/geom/planar/triangulate/constrained"
 )
 
 // PolygonHM implements a basic hit map that gives the label for a point based on the order of the rings.
@@ -18,6 +19,8 @@ type PolygonHM struct {
 	clipBox *geom.Extent
 	// These are the rings
 	rings []*Ring
+	// plys are the polygons as given: outer ring first, then holes
+	plys [][][][2]float64
 }
 
 // MustNewFromPolygons is like NewFromPolygons except on error it will panic.
@@ -34,6 +37,10 @@ func NewFromPolygons(clipbox *geom.Extent, plys ...[][][2]float64) (*PolygonHM, 
 
 	hm := &PolygonHM{
 		clipBox: new(geom.Extent),
+		plys:    plys,
+	}
+	if clipbox != nil {
+		*hm.clipBox = *clipbox
 	}
 	if debug {
 		log.Printf("Setting up Hitmap")
@@ -90,43 +97,61 @@ func NewFromPolygons(clipbox *geom.Extent, plys ...[][][2]float64) (*PolygonHM, 
 
 // LabelFor returns the label for the given point.
 func (hm *PolygonHM) LabelFor(pt [2]float64) planar.Label {
-	x, y := big.NewFloat(pt[0]).SetPrec(20), big.NewFloat(pt[1]).SetPrec(20)
-	pt[0], _ = x.Float64()
-	pt[1], _ = y.Float64()
-	if debug {
-		log.Printf("Getting label for %v ", pt)
-	}
-	// nil clipBox contains all points.
 	if hm == nil || !hm.clipBox.ContainsPoint(pt) {
-		if debug {
-			log.Printf("Point out side of clipbox")
-		}
 		return planar.Outside
 	}
-
-	if debug {
-		log.Printf("The Rings are as follows: %v", len(hm.rings))
-		for i, r := range hm.rings {
-			log.Printf("\t% 5v : { Area: %v Label %v }", i, r.r.Extent().Area(), r.Label)
+	// a point is inside if it is inside any of the polygons: inside the
+	// polygon's outer ring and not inside one of its holes. A hole only
+	// counts against its own polygon, so a polygon that sits in another
+	// polygon's hole (an island in a lake) is inside.
+	for _, ply := range hm.plys {
+		if len(ply) == 0 || !ringContains(ply[0], pt, true) {
+			continue
 		}
-	}
-
-	// We assume the []*Rings are sorted in from smallest area to largest area.
-	for i := range hm.rings {
-		if hm.rings[i].ContainsPoint(pt) {
-			if debug {
-				log.Printf("Got a hit on ring %v, with label %v", i, hm.rings[i].Label)
+		inHole := false
+		for _, hole := range ply[1:] {
+			if ringContains(hole, pt, false) {
+				inHole = true
+				break
 			}
-			return hm.rings[i].Label
 		}
-	}
-	if debug {
-		log.Printf("No hit found returning outside.")
+		if !inHole {
+			return planar.Inside
+		}
 	}
 	return planar.Outside
 }
 
-// Extent returns the extent of the hitmap.
+// ringContains reports whether the point is inside the ring by the even-odd
+// rule, so both lobes of a ring that crosses itself are inside. The test is
+// exact. A point on the ring itself gets onBorder.
+func ringContains(ring [][2]float64, pt [2]float64, onBorder bool) bool {
+	inside := false
+	for i := range ring {
+		a, b := ring[i], ring[(i+1)%len(ring)]
+		if a == b {
+			continue
+		}
+		if (a[1] > pt[1]) == (b[1] > pt[1]) {
+			// the edge does not cross the horizontal line through the
+			// point, but the point may be on a horizontal edge
+			if a[1] == pt[1] && b[1] == pt[1] && math.Min(a[0], b[0]) <= pt[0] && pt[0] <= math.Max(a[0], b[0]) {
+				return onBorder
+			}
+			continue
+		}
+		o := constrained.Orient(a, b, pt)
+		if o == 0 {
+			return onBorder
+		}
+		// count the edge if the point is to its left looking up the edge
+		if (o > 0) == (b[1] > a[1]) {
+			inside = !inside
+		}
+	}
+	return inside
+}
+
 func (hm *PolygonHM) Extent() [4]float64 { return hm.clipBox.Extent() }
 
 // Area returns the area covered by the hitmap.
