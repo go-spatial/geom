@@ -190,6 +190,18 @@ func (mv *Makevalid) makevalidPolygon(ctx context.Context, clipbox *geom.Extent,
 				mplygs := oriented(*multipolygon, outer)
 				return &mplygs, nil
 			}
+			if len(*multipolygon) == 1 && len((*multipolygon)[0]) == 1 {
+				outer := -1
+				if mv.Order.YPositiveDown {
+					outer = 1
+				}
+				if mplygs, ok := unpinched((*multipolygon)[0][0], outer); ok {
+					if len(mplygs) == 0 {
+						return nil, nil
+					}
+					return &mplygs, nil
+				}
+			}
 		}
 	}
 	hm, err := hitmap.NewFromPolygons(nil, (*multipolygon)...)

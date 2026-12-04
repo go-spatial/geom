@@ -110,6 +110,18 @@ func summary(g geom.Geometry) (s shapeSummary) {
 		return s
 	}
 	for _, ply := range *mp {
+		if len(ply) > 0 {
+			// the triangulation of a ring that runs along one line twice
+			// can leave a polygon without area there: not counted
+			var a float64
+			for k := range ply[0] {
+				p, q := ply[0][k], ply[0][(k+1)%len(ply[0])]
+				a += p[0]*q[1] - q[0]*p[1]
+			}
+			if math.Abs(a) < 1e-9 {
+				continue
+			}
+		}
 		s.polygons++
 		for j, ring := range ply {
 			s.rings++
