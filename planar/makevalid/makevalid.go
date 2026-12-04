@@ -164,6 +164,12 @@ func unique(segs []geom.Line) {
 }
 
 func (mv *Makevalid) makevalidPolygon(ctx context.Context, clipbox *geom.Extent, multipolygon *geom.MultiPolygon) (*geom.MultiPolygon, error) {
+	if clipbox != nil {
+		// leave out what is far from the box, so that the cost follows what
+		// is in the box and not the size of the geometry
+		trimmed := trimToBox(*multipolygon, clipbox)
+		multipolygon = &trimmed
+	}
 	hm, err := hitmap.NewFromPolygons(nil, (*multipolygon)...)
 	if err != nil {
 		return nil, err
