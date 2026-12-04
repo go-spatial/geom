@@ -152,14 +152,10 @@ func checkMakeValid(tb testing.TB) {
 }
 
 func webMercatorTileExtent(z, x, y uint) *geom.Extent {
-	grid, err := slippy.NewGrid(3857)
+	grid := slippy.NewGrid(3857, 0)
+	ext, err := slippy.Extent(grid, slippy.Tile{Z: slippy.Zoom(z), X: x, Y: y})
 	if err != nil {
 		panic(err)
-	}
-
-	ext, ok := slippy.Extent(grid, slippy.NewTile(z, x, y))
-	if !ok {
-		panic("no tile")
 	}
 
 	return ext

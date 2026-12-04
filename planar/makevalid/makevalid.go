@@ -14,7 +14,6 @@ import (
 	"github.com/go-spatial/geom/planar"
 	"github.com/go-spatial/geom/planar/intersect"
 	"github.com/go-spatial/geom/planar/makevalid/hitmap"
-	"github.com/go-spatial/geom/planar/makevalid/walker"
 )
 
 type Makevalid struct {
@@ -170,20 +169,30 @@ func (mv *Makevalid) makevalidPolygon(ctx context.Context, clipbox *geom.Extent,
 		return nil, err
 	}
 
-	triangles, err := InsideTrianglesForMultiPolygon(ctx, clipbox, multipolygon, hm)
-	if err != nil {
+	t, err := triangulateMultiPolygon(ctx, clipbox, multipolygon, hm)
+	if err != nil || t == nil {
 		return nil, err
 	}
 	if debug {
-		log.Printf("Step   5 : generate multipolygon from triangles")
+		log.Printf("Step   5 : generate multipolygon from the inside regions")
 	}
-	if len(triangles) == 0 {
+	plygs := t.tr.Polygons(t.region, t.inside)
+	if len(plygs) == 0 {
 		return nil, nil
 	}
-
-	triWalker := walker.New(triangles)
-	mplygs := triWalker.MultiPolygon(ctx)
-
+	// outer rings clockwise and holes counter clockwise, as seen under
+	// mv.Order; the triangulation gives the opposite with y up
+	mplygs := make(geom.MultiPolygon, len(plygs))
+	for i := range plygs {
+		if !mv.Order.YPositiveDown {
+			for _, ring := range plygs[i] {
+				for a, b := 0, len(ring)-1; a < b; a, b = a+1, b-1 {
+					ring[a], ring[b] = ring[b], ring[a]
+				}
+			}
+		}
+		mplygs[i] = plygs[i]
+	}
 	return &mplygs, nil
 }
 
