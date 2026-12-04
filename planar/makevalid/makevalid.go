@@ -171,6 +171,11 @@ func (mv *Makevalid) makevalidPolygon(ctx context.Context, clipbox *geom.Extent,
 		multipolygon = &trimmed
 	}
 	if !alwaysTriangulate {
+		// points that do not change the inside (repeats, points on a
+		// straight side, spikes) are common on a grid and are what makes
+		// most small geometries there invalid
+		cleaned := cleanRings(*multipolygon)
+		multipolygon = &cleaned
 		// most geometries are small, in the box and valid already: those
 		// are returned as they are, without a triangulation
 		switch quickLook(*multipolygon, clipbox) {

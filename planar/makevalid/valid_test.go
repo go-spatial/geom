@@ -87,7 +87,7 @@ func TestShortCutsAgree(t *testing.T) {
 					t.Fatalf("seed %v: %v", seed, err)
 				}
 				q, s := summary(quick), summary(slow)
-				if q != s {
+				if !q.same(s) {
 					t.Fatalf("seed %v box %v y down %v:\n%v\nshort cut %+v\n%v\ntriangulated %+v\n%v", seed, box, order, mp, q, quick, s, slow)
 				}
 			}
@@ -180,4 +180,14 @@ func randomShapes(r *rand.Rand) geom.MultiPolygon {
 		ring[r.Intn(len(ring))] = [2]float64{float64(r.Intn(40)), float64(r.Intn(40))}
 	}
 	return mp
+}
+
+// same compares two summaries, the areas to within rounding: the polygons
+// come in a different order, so the sums differ in the last bits.
+func (s shapeSummary) same(o shapeSummary) bool {
+	if math.Abs(s.area-o.area) > 1e-9*math.Max(1, math.Abs(s.area)) {
+		return false
+	}
+	s.area, o.area = 0, 0
+	return s == o
 }
