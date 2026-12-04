@@ -37,6 +37,7 @@ func (l *Layer) VTileLayer(ctx context.Context) (*vectorTile.Tile_Layer, error) 
 	}
 
 	valmap := valMapToVTileValue(vmap)
+	ix := newTagIndex(kmap, vmap)
 
 	var features = make([]*vectorTile.Tile_Feature, 0, len(l.features))
 	for _, f := range l.features {
@@ -45,7 +46,7 @@ func (l *Layer) VTileLayer(ctx context.Context) (*vectorTile.Tile_Layer, error) 
 			return nil, err
 		}
 
-		vtf, err := f.VTileFeature(ctx, kmap, vmap)
+		vtf, err := f.vTileFeature(ctx, ix)
 		if err != nil {
 			switch err {
 			case context.Canceled:
