@@ -119,3 +119,16 @@ func TestLayerAddFeatures(t *testing.T) {
 		t.Run(name, fn(tc))
 	}
 }
+
+// BenchmarkAddFeatures adds features one at a time, as a tile server does.
+func BenchmarkAddFeatures(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		var l mvt.Layer
+		for j := 0; j < 100000; j++ {
+			l.AddFeatures(mvt.Feature{})
+		}
+		if len(l.Features()) != 100000 {
+			b.Fatal("features lost")
+		}
+	}
+}
