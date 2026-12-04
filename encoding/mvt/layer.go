@@ -106,13 +106,9 @@ func (l *Layer) Features() (f []Feature) {
 // AddFeatures will add one or more Features to the Layer
 // per the spec features SHOULD have unique ids but it's not required
 func (l *Layer) AddFeatures(features ...Feature) {
-	// pre allocate memory
-	b := make([]Feature, len(l.features)+len(features))
-
-	copy(b, l.features)
-	copy(b[len(l.features):], features)
-
-	l.features = b
+	// append grows the slice geometrically; allocating an exact copy on
+	// every call made adding n features one at a time cost n*n
+	l.features = append(l.features, features...)
 }
 
 // RemoveFeature allows you to remove one or more features, with the provided indexes.
