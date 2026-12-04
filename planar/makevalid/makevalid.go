@@ -170,6 +170,23 @@ func (mv *Makevalid) makevalidPolygon(ctx context.Context, clipbox *geom.Extent,
 		trimmed := trimToBox(*multipolygon, clipbox)
 		multipolygon = &trimmed
 	}
+	if !alwaysTriangulate {
+		// most geometries are small, in the box and valid already: those
+		// are returned as they are, without a triangulation
+		switch quickLook(*multipolygon, clipbox) {
+		case quickEmpty:
+			return nil, nil
+		case quickInBox:
+			if plainlyValid(*multipolygon) {
+				outer := -1
+				if mv.Order.YPositiveDown {
+					outer = 1
+				}
+				mplygs := oriented(*multipolygon, outer)
+				return &mplygs, nil
+			}
+		}
+	}
 	hm, err := hitmap.NewFromPolygons(nil, (*multipolygon)...)
 	if err != nil {
 		return nil, err
