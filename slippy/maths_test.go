@@ -29,6 +29,14 @@ func Test_lat2Num(t *testing.T) {
 		}
 	}
 	tests := []tcase{
+		// At zoom 22, these points are just inside the second row
+		// from the north and the south respectively.
+		{Lat: 85.051121, Z: 22, y: 1},
+		{Lat: -85.051121, Z: 22, y: (1 << 22) - 2},
+		{Lat: 85.051125, Z: 22, y: 0},
+		{Lat: -85.051125, Z: 22, y: (1 << 22) - 1},
+		{Lat: -85.05112877980659, Z: 22, y: (1 << 22) - 1},
+		{Lat: y2deg(22, (1<<22)-1), Z: 22, TileSize: 8192, y: (1 << 22) - 1},
 		{
 			Lat: 38.889814,
 			Z:   11,

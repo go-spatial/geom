@@ -56,12 +56,15 @@ func lat2Num(tileSize uint32, z Zoom, lat float64) (y int) {
 	if tileSize == 0 {
 		tileSize = DefaultTileSize
 	}
-	// bound it because we have a top of the world problem
+	// Lat4326Max is rounded and reaches into the second row at high
+	// zooms. Check the actual tile boundary before clipping to an edge.
 	if lat < -Lat4326Max {
-		return int(z.N() - 1)
+		last := int(z.N()) - 1
+		if lat <= y2deg(z, last) {
+			return last
+		}
 	}
-
-	if lat > Lat4326Max {
+	if lat > Lat4326Max && lat > y2deg(z, 1) {
 		return 0
 	}
 	tileY := lat2Px(tileSize, z, lat)
