@@ -110,6 +110,21 @@ func TestDecode(t *testing.T) {
 			in:  "POINT(1.3E100 2.3E-35)",
 			out: geom.Point{1.3e100, 2.3e-35},
 		},
+		"point with positive exponent from default encoder": {
+			in:  MustEncode(geom.Point{1e12, -2e-5}),
+			out: geom.Point{1e12, -2e-5},
+		},
+		"point with explicit plus signs": {
+			in:  "POINT(+1.25e+06 -2.5E+03)",
+			out: geom.Point{1250000, -2500},
+		},
+		"point with incomplete exponent": {
+			in: "POINT(1e+ 2)",
+			err: ErrSyntax{
+				Type:  "float",
+				Issue: "cannot parse \"1e+\"",
+			},
+		},
 		"point 8 with srid": {
 			in:  "srid=3857;POINT(1.3E100 2.3E-35)",
 			out: geom.PointS{Srid: 3857, Xy: geom.Point{1.3e100, 2.3e-35}},
