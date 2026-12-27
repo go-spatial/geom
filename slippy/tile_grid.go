@@ -76,7 +76,7 @@ func NewTileMinMaxer(g TileGridder, ext geom.MinMaxer) (Tile, error) {
 				// stop iteration
 				return false
 			}
-			if ext1.Contains(geom.Point(ext1.Max())) {
+			if ext1.Contains(ext) {
 				ret = tile
 				found = true
 				return false
