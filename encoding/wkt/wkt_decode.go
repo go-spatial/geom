@@ -130,6 +130,7 @@ func (d *Decoder) readInteger() (int64, error) {
 func (d *Decoder) readFloat() (float64, error) {
 	isNumeric := func(b byte) bool {
 		return (b >= '0' && b <= '9') ||
+			b == '+' ||
 			b == '-' ||
 			b == '.' ||
 			// b == ',' || // technically part of the spec,
