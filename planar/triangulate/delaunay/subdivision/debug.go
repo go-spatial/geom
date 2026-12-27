@@ -28,8 +28,6 @@ func ToggleDebug() {
 
 func init() {
 	debugger.DefaultOutputDir = "output"
-	log.SetFlags(log.LstdFlags | log.Lshortfile)
-	log.Printf("Debug %v", debug)
 }
 
 // ErrAssumptionFailed is an assert of when our assumptions fails, in debug mode it will return and error. In
