@@ -398,3 +398,41 @@ func TestFromBounds2(t *testing.T) {
 	}
 
 }
+
+func TestNewTileMinMaxerContainsBounds(t *testing.T) {
+	g := NewGrid(proj.EPSG4326, DefaultTileSize)
+	point := geom.Point{-120, 30}
+	pointTile, err := g.FromNative(MaxZoom, point)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name   string
+		bounds geom.MinMaxer
+		want   Tile
+	}{
+		{"point", point, pointTile},
+		{"within one quadrant", geom.NewExtent([2]float64{-170, 10}, [2]float64{-100, 50}), Tile{Z: 2, X: 0, Y: 1}},
+		{"across quadrants", geom.NewExtent([2]float64{-10, -5}, [2]float64{10, 5}), Tile{Z: 0}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := NewTileMinMaxer(g, tc.bounds)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Errorf("tile = %v, want %v", got, tc.want)
+			}
+			extent, err := Extent(g, got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !extent.Contains(tc.bounds) {
+				t.Errorf("tile %v does not contain bounds %v", got, tc.bounds)
+			}
+		})
+	}
+}
