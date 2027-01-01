@@ -110,12 +110,12 @@ func NewCommand(cmd uint32, count int) Command {
 	return Command((cmd & 0x7) | (uint32(count) << 3))
 }
 
-//ID encodes the ID of the command
+// ID encodes the ID of the command
 func (c Command) ID() uint32 {
 	return uint32(c) & 0x7
 }
 
-//Count encode the count of elements in the command
+// Count encode the count of elements in the command
 func (c Command) Count() int {
 	return int(uint32(c) >> 3)
 }
@@ -155,26 +155,18 @@ func NewCursor() *cursor {
 // GetDeltaPointAndUpdate returns the delta of for the given point from the current
 // cursor position
 func (c *cursor) GetDeltaPointAndUpdate(p geom.Point) (dx, dy int64) {
-	delta := c.moveCursorPoints([2]int64{int64(p.X()), int64(p.Y())})
-	return delta[0][0], delta[0][1]
+	return c.moveCursor(int64(p.X()), int64(p.Y()))
 }
 
-func (c *cursor) moveCursorPoints(pts ...[2]int64) (deltas [][2]int64) {
-	deltas = make([][2]int64, len(pts))
-	for i := range pts {
-		deltas[i][0] = pts[i][0] - c.x
-		deltas[i][1] = pts[i][1] - c.y
-		c.x, c.y = pts[i][0], pts[i][1]
-	}
-	return deltas
+func (c *cursor) moveCursor(x, y int64) (dx, dy int64) {
+	dx, dy = x-c.x, y-c.y
+	c.x, c.y = x, y
+	return dx, dy
 }
 
-func (c *cursor) encodeZigZagPt(pts [][2]int64) []uint32 {
-	g := make([]uint32, 0, (2 * len(pts)))
-	for _, dp := range pts {
-		g = append(g, encodeZigZag(dp[0]), encodeZigZag(dp[1]))
-	}
-	return g
+func (c *cursor) appendDelta(g []uint32, point [2]int64) []uint32 {
+	dx, dy := c.moveCursor(point[0], point[1])
+	return append(g, encodeZigZag(dx), encodeZigZag(dy))
 }
 
 func (c *cursor) encodeCmd(cmd uint32, points [][2]float64) []uint32 {
@@ -225,21 +217,14 @@ func (c *cursor) encodeLinearRing(order winding.Order, wo winding.Winding, ring 
 		}
 	}
 
-	deltas := c.moveCursorPoints(iring...)
-
-	// 3 is for the three commands that it takes to describe a ring: move to, line to, and close
-	g := make([]uint32, 0, (2*len(iring))+3)
-
-	// move to first point
-	g = append(g,
-		uint32(NewCommand(cmdMoveTo, 1)),
-		encodeZigZag(deltas[0][0]),
-		encodeZigZag(deltas[0][1]),
-	)
-
-	// line to each of the other points
-	g = append(g, uint32(NewCommand(cmdLineTo, len(deltas)-1)))
-	g = append(g, c.encodeZigZagPt(deltas[1:])...)
+	// MoveTo, LineTo and ClosePath plus two deltas per point.
+	g := make([]uint32, 0, 2*len(iring)+3)
+	g = append(g, uint32(NewCommand(cmdMoveTo, 1)))
+	g = c.appendDelta(g, iring[0])
+	g = append(g, uint32(NewCommand(cmdLineTo, len(iring)-1)))
+	for _, point := range iring[1:] {
+		g = c.appendDelta(g, point)
+	}
 
 	// Close path
 	g = append(g, uint32(NewCommand(cmdClosePath, 1)))
