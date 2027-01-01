@@ -136,3 +136,40 @@ func TestEncodeGeometry(t *testing.T) {
 		t.Run(name, fn(tc))
 	}
 }
+
+func TestCursorFractionalDeltas(t *testing.T) {
+	c := NewCursor()
+	for _, tc := range []struct {
+		point  geom.Point
+		dx, dy int64
+	}{
+		{geom.Point{3.9, -2.9}, 3, -2},
+		{geom.Point{-1.8, 0.9}, -4, 2},
+		{geom.Point{-1.2, -0.8}, 0, 0},
+	} {
+		dx, dy := c.GetDeltaPointAndUpdate(tc.point)
+		if dx != tc.dx || dy != tc.dy {
+			t.Fatalf("moving to %v: got (%d, %d), want (%d, %d)", tc.point, dx, dy, tc.dx, tc.dy)
+		}
+	}
+}
+
+func BenchmarkCursorEncoding(b *testing.B) {
+	points := make([][2]float64, 1024)
+	for i := range points {
+		points[i] = [2]float64{float64(i), float64(i % 17)}
+	}
+	polygon := geom.Polygon{points}
+	b.Run("LineTo", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			NewCursor().LineTo(points...)
+		}
+	})
+	b.Run("Polygon", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			NewCursor().encodePolygon(polygon)
+		}
+	})
+}
