@@ -8,6 +8,19 @@ import (
 	"github.com/go-spatial/geom/cmp"
 )
 
+func TestReadWhitespaceStopsAtNonSpace(t *testing.T) {
+	d := NewDecoder(strings.NewReader("\n\u00a0\u3000界"))
+	if read, err := d.readWhitespace(); err != nil || !read {
+		t.Fatalf("readWhitespace() = %v, %v, want true, nil", read, err)
+	}
+	if d.row != 1 || d.col != 2 {
+		t.Errorf("position = (%d, %d), want (1, 2)", d.row, d.col)
+	}
+	if r, _, err := d.src.ReadRune(); err != nil || r != '界' {
+		t.Errorf("next rune = %q, %v, want '界', nil", r, err)
+	}
+}
+
 func TestDecode(t *testing.T) {
 	type tcase struct {
 		in  string
@@ -105,6 +118,14 @@ func TestDecode(t *testing.T) {
 		"point 7": {
 			in:  "point  \t(\n0 \t\n 0 \f \r   )  ",
 			out: geom.Point{0, 0},
+		},
+		"point with non-breaking space": {
+			in:  "POINT(1\u00a02)",
+			out: geom.Point{1, 2},
+		},
+		"point with mixed whitespace": {
+			in:  "\u3000POINT\t\u2009(1\n\u202f2\u2003)",
+			out: geom.Point{1, 2},
 		},
 		"point 8": {
 			in:  "POINT(1.3E100 2.3E-35)",

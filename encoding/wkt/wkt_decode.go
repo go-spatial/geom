@@ -27,16 +27,19 @@ func (d *Decoder) readByte() (byte, error) {
 		return b, d.syntaxErr("UNEXPECTED", "eof")
 	}
 
+	d.advance(rune(b))
+	return b, err
+}
+
+func (d *Decoder) advance(r rune) {
 	d.lastCol = d.col
 	d.lastRow = d.row
-	if b == '\n' || b == '\r' {
+	if r == '\n' || r == '\r' {
 		d.row++
 		d.col = 0
 	} else {
 		d.col++
 	}
-
-	return b, err
 }
 
 func (d *Decoder) unreadByte() error {
@@ -49,20 +52,21 @@ func (d *Decoder) unreadByte() error {
 // readWhitespace eats up the whitespace and returns
 // true iff any characters were read
 func (d *Decoder) readWhitespace() (bool, error) {
-	var b byte
-	var err error
 	read := false
-	for b, err = d.readByte(); unicode.IsSpace(rune(b)) && err == nil; b, err = d.readByte() {
+	for {
+		r, _, err := d.src.ReadRune()
+		if err == io.EOF {
+			return read, d.syntaxErr("UNEXPECTED", "eof")
+		}
+		if err != nil {
+			return read, err
+		}
+		if !unicode.IsSpace(r) {
+			return read, d.src.UnreadRune()
+		}
+		d.advance(r)
 		read = true
 	}
-
-	if err != nil {
-		return read, err
-	}
-
-	d.unreadByte()
-
-	return read, nil
 }
 
 func (d *Decoder) expected(chars string) error {
